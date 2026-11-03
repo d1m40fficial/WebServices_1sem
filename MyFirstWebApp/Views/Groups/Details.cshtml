@@ -55,7 +55,10 @@ else
 }
 
 <div class="d-flex gap-2 mt-3">
-    <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Изменить</a>
+    @if (User.IsInRole("Admin") || User.IsInRole("Manager"))
+    {
+        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Изменить</a>
+    }
     <a asp-controller="Contacts" asp-action="Index" asp-route-groupId="@Model.Id" class="btn btn-outline-primary">
         Все контакты группы
     </a>

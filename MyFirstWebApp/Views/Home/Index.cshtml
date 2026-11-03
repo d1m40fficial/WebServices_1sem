@@ -1,0 +1,61 @@
+@{
+    ViewData["Title"] = "Главная";
+}
+
+<h1>Справочник контактов</h1>
+
+<partial name="_SuccessMessage" />
+
+@if (User.Identity?.IsAuthenticated == true)
+{
+    <div class="alert alert-secondary">
+        Вы вошли как <strong>@User.Identity.Name</strong>.
+        Ваши роли:
+        @foreach (var role in new[] { "Admin", "Manager", "User" }.Where(User.IsInRole))
+        {
+            <span class="badge bg-primary">@role</span>
+        }
+    </div>
+
+    <p>
+        <a class="btn btn-primary" asp-controller="Contacts" asp-action="Index">Перейти к справочнику</a>
+        @if (User.IsInRole("Admin"))
+        {
+            <a class="btn btn-outline-danger" asp-controller="Users" asp-action="Index">Управление пользователями</a>
+        }
+    </p>
+
+    <h2 class="h5 mt-4">Что вам доступно</h2>
+    <ul>
+        <li><strong>Просмотр</strong> контактов и групп — доступен всем авторизованным.</li>
+        @if (User.IsInRole("Admin") || User.IsInRole("Manager"))
+        {
+            <li><strong>Добавление и редактирование</strong> — доступны ролям Manager и Admin.</li>
+        }
+        @if (User.IsInRole("Admin"))
+        {
+            <li><strong>Удаление</strong> записей и <strong>управление пользователями</strong> — только для Admin.</li>
+        }
+    </ul>
+}
+else
+{
+    <p class="lead">
+        Приложение демонстрирует аутентификацию и авторизацию по ролям.
+        Чтобы работать со справочником, войдите в систему или зарегистрируйтесь.
+    </p>
+
+    <p>
+        <a class="btn btn-primary" asp-controller="Account" asp-action="Login">Вход</a>
+        <a class="btn btn-outline-primary" asp-controller="Account" asp-action="Register">Регистрация</a>
+    </p>
+
+    <div class="card card-body mt-4" style="max-width: 640px;">
+        <h2 class="h6">Тестовые учётные записи</h2>
+        <ul class="mb-0">
+            <li><code>admin@example.com</code> / <code>Admin123!</code> — роль Admin</li>
+            <li><code>manager@example.com</code> / <code>Manager123!</code> — роль Manager</li>
+            <li><code>user@example.com</code> / <code>User123!</code> — роль User</li>
+        </ul>
+    </div>
+}

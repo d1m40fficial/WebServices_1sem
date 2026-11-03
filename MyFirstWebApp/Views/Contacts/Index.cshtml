@@ -34,7 +34,10 @@
         <div class="col-md-3 d-flex gap-2">
             <button type="submit" class="btn btn-primary">Фильтр</button>
             <a asp-action="Index" class="btn btn-outline-secondary">Сброс</a>
-            <a asp-action="Create" class="btn btn-success">Добавить</a>
+            @if (User.IsInRole("Admin") || User.IsInRole("Manager"))
+            {
+                <a asp-action="Create" class="btn btn-success">Добавить</a>
+            }
         </div>
     </div>
 </form>
@@ -83,8 +86,14 @@ else
                     </td>
                     <td>
                         <a class="btn btn-sm btn-outline-primary" asp-action="Details" asp-route-id="@contact.Id">Просмотр</a>
-                        <a class="btn btn-sm btn-outline-secondary" asp-action="Edit" asp-route-id="@contact.Id">Изменить</a>
-                        <a class="btn btn-sm btn-outline-danger" asp-action="Delete" asp-route-id="@contact.Id">Удалить</a>
+                        @if (User.IsInRole("Admin") || User.IsInRole("Manager"))
+                        {
+                            <a class="btn btn-sm btn-outline-secondary" asp-action="Edit" asp-route-id="@contact.Id">Изменить</a>
+                        }
+                        @if (User.IsInRole("Admin"))
+                        {
+                            <a class="btn btn-sm btn-outline-danger" asp-action="Delete" asp-route-id="@contact.Id">Удалить</a>
+                        }
                     </td>
                 </tr>
             }
