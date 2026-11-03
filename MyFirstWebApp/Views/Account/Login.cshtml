@@ -1,0 +1,49 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "Вход";
+}
+
+<h1>@ViewData["Title"]</h1>
+
+<partial name="_SuccessMessage" />
+
+<form asp-action="Login" method="post" class="card card-body" style="max-width: 520px;">
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+    <input type="hidden" name="ReturnUrl" value="@(ViewData["ReturnUrl"] as string)" />
+
+    <div class="mb-3">
+        <label asp-for="Email" class="form-label"></label>
+        <input asp-for="Email" class="form-control" autocomplete="username" />
+        <span asp-validation-for="Email" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Password" class="form-label"></label>
+        <input asp-for="Password" class="form-control" autocomplete="current-password" />
+        <span asp-validation-for="Password" class="text-danger"></span>
+    </div>
+
+    <div class="form-check mb-3">
+        <input asp-for="RememberMe" class="form-check-input" />
+        <label asp-for="RememberMe" class="form-check-label"></label>
+    </div>
+
+    <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-primary">Войти</button>
+        <a asp-action="Register" class="btn btn-outline-secondary">Регистрация</a>
+    </div>
+</form>
+
+<div class="card card-body mt-4" style="max-width: 520px;">
+    <h2 class="h6">Тестовые учётные записи</h2>
+    <ul class="mb-0 small">
+        <li><code>admin@example.com</code> / <code>Admin123!</code> — Admin</li>
+        <li><code>manager@example.com</code> / <code>Manager123!</code> — Manager</li>
+        <li><code>user@example.com</code> / <code>User123!</code> — User</li>
+    </ul>
+</div>
+
+@section Scripts {
+    @await Html.PartialAsync("_ValidationScriptsPartial")
+}

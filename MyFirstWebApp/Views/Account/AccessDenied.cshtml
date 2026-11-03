@@ -1,0 +1,21 @@
+@{
+    ViewData["Title"] = "Доступ запрещён";
+}
+
+<h1 class="text-danger">@ViewData["Title"]</h1>
+
+<partial name="_SuccessMessage" />
+
+<p class="lead">
+    У вашей учётной записи недостаточно прав для выполнения этого действия.
+</p>
+
+<p>
+    Обратитесь к администратору, чтобы он изменил вашу роль, либо вернитесь
+    к доступным разделам.
+</p>
+
+<div class="d-flex gap-2">
+    <a asp-controller="Contacts" asp-action="Index" class="btn btn-primary">К справочнику</a>
+    <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">На главную</a>
+</div>
