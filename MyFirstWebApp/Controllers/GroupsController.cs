@@ -1,4 +1,5 @@
 using Dapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using MyFirstWebApp.Data;
@@ -8,7 +9,10 @@ namespace MyFirstWebApp.Controllers;
 
 /// <summary>
 /// CRUD-операции над справочником групп.
+/// Просмотр доступен всем авторизованным пользователям, добавление и
+/// редактирование — ролям Manager и Admin, удаление — только Admin.
 /// </summary>
+[Authorize]
 public class GroupsController : Controller
 {
     private readonly AppDatabase _database;
@@ -85,6 +89,7 @@ public class GroupsController : Controller
         return View(group);
     }
 
+    [Authorize(Roles = IdentityInitializer.AdminRole + "," + IdentityInitializer.ManagerRole)]
     public IActionResult Create()
     {
         return View(new ContactGroup());
@@ -92,6 +97,7 @@ public class GroupsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = IdentityInitializer.AdminRole + "," + IdentityInitializer.ManagerRole)]
     public async Task<IActionResult> Create(ContactGroup group)
     {
         if (!ModelState.IsValid)
@@ -118,6 +124,7 @@ public class GroupsController : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    [Authorize(Roles = IdentityInitializer.AdminRole + "," + IdentityInitializer.ManagerRole)]
     public async Task<IActionResult> Edit(int id)
     {
         var group = await GetGroupAsync(id);
@@ -132,6 +139,7 @@ public class GroupsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = IdentityInitializer.AdminRole + "," + IdentityInitializer.ManagerRole)]
     public async Task<IActionResult> Edit(int id, ContactGroup group)
     {
         if (id != group.Id)
@@ -170,6 +178,7 @@ public class GroupsController : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    [Authorize(Roles = IdentityInitializer.AdminRole)]
     public async Task<IActionResult> Delete(int id)
     {
         var group = await GetGroupAsync(id);
@@ -184,6 +193,7 @@ public class GroupsController : Controller
 
     [HttpPost, ActionName("Delete")]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = IdentityInitializer.AdminRole)]
     public async Task<IActionResult> DeleteConfirmed(int id)
     {
         // Контакты не удаляются вместе с группой: в схеме БД стоит ON DELETE SET NULL.

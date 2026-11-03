@@ -1,4 +1,5 @@
 using Dapper;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MyFirstWebApp.Data;
 using MyFirstWebApp.Models;
@@ -6,10 +7,11 @@ using MyFirstWebApp.Models;
 namespace MyFirstWebApp.Controllers;
 
 /// <summary>
-/// CRUD-операции над справочником контактов:
-/// выборка всех элементов, выборка по условию (фильтрация),
-/// добавление, редактирование и удаление.
+/// CRUD-операции над справочником контактов.
+/// Просмотр доступен всем авторизованным пользователям, добавление и
+/// редактирование — ролям Manager и Admin, удаление — только Admin.
 /// </summary>
+[Authorize]
 public class ContactsController : Controller
 {
     private readonly AppDatabase _database;
@@ -90,6 +92,7 @@ public class ContactsController : Controller
     }
 
     /// <summary>Форма добавления элемента.</summary>
+    [Authorize(Roles = IdentityInitializer.AdminRole + "," + IdentityInitializer.ManagerRole)]
     public async Task<IActionResult> Create()
     {
         await FillGroupsAsync();
@@ -100,6 +103,7 @@ public class ContactsController : Controller
     /// <summary>Добавление элемента в базу данных.</summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = IdentityInitializer.AdminRole + "," + IdentityInitializer.ManagerRole)]
     public async Task<IActionResult> Create(Contact contact)
     {
         if (!ModelState.IsValid)
@@ -121,6 +125,7 @@ public class ContactsController : Controller
     }
 
     /// <summary>Форма редактирования элемента.</summary>
+    [Authorize(Roles = IdentityInitializer.AdminRole + "," + IdentityInitializer.ManagerRole)]
     public async Task<IActionResult> Edit(int id)
     {
         var contact = await GetContactAsync(id);
@@ -138,6 +143,7 @@ public class ContactsController : Controller
     /// <summary>Сохранение изменений элемента в базе данных.</summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = IdentityInitializer.AdminRole + "," + IdentityInitializer.ManagerRole)]
     public async Task<IActionResult> Edit(int id, Contact contact)
     {
         if (id != contact.Id)
@@ -174,6 +180,7 @@ public class ContactsController : Controller
     }
 
     /// <summary>Форма подтверждения удаления.</summary>
+    [Authorize(Roles = IdentityInitializer.AdminRole)]
     public async Task<IActionResult> Delete(int id)
     {
         var contact = await GetContactAsync(id);
@@ -189,6 +196,7 @@ public class ContactsController : Controller
     /// <summary>Удаление элемента из базы данных.</summary>
     [HttpPost, ActionName("Delete")]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = IdentityInitializer.AdminRole)]
     public async Task<IActionResult> DeleteConfirmed(int id)
     {
         const string sql = "DELETE FROM Contacts WHERE Id = @id;";
