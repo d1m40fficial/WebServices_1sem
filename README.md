@@ -1,299 +1,315 @@
-# Практическая работа №1 — Справочник контактов с группами
+# Практическая работа №3 — Аутентификация и авторизация по ролям
 
-ASP.NET MVC приложение, демонстрирующее навыки работы с базой данных и реализацию
-CRUD-операций (Create, Read, Update, Delete) над реляционной базой данных SQLite.
+Развитие веб-приложения «Справочник контактов» (результат **практической работы №1**)
+добавлением встроенных сервисов аутентификации и авторизации ASP.NET Core Identity
+с хранением пользователей и ролей в СУБД SQLite.
+
+> Работа выполняется в ветке **`ПР3`** репозитория.
+> Ссылка: <https://github.com/d1m40fficial/WebServices_1sem/tree/ПР3>
 
 ## Содержание
 
-- [Предметная область](#предметная-область)
-- [Стек технологий](#стек-технологий)
-- [Структура проекта](#структура-проекта)
-- [Схема базы данных](#схема-базы-данных)
-- [Реализованные CRUD-операции](#реализованные-crud-операции)
-- [Фильтрация (выборка по условию)](#фильтрация-выборка-по-условию)
-- [Запуск проекта](#запуск-проекта)
+- [Основа работы](#основа-работы)
+- [Выполнение критериев оценивания](#выполнение-критериев-оценивания)
+- [Архитектура аутентификации](#архитектура-аутентификации)
+- [Роли и матрица доступа](#роли-и-матрица-доступа)
+- [Страницы и серверная логика](#страницы-и-серверная-логика)
+- [Модель данных](#модель-данных)
+- [Тестовые учётные записи](#тестовые-учётные-записи)
+- [Запуск](#запуск)
 - [История коммитов](#история-коммитов)
-- [Проверка работоспособности](#проверка-работоспособности)
+- [Результаты тестирования](#результаты-тестирования)
 - [Выводы](#выводы)
 
-## Предметная область
+## Основа работы
 
-**Список контактов с группами** — электронный справочник сотрудников организации.
+За основу взято приложение из **ПР1** (ветка `main`): ASP.NET Core MVC (.NET 10),
+справочник контактов и групп на SQLite (Dapper + сырой SQL), CRUD-контроллеры
+`ContactsController` и `GroupsController`, представления на Bootstrap.
 
-Справочник состоит из двух сущностей:
+Вся предметная логика и структура базы сохранены без изменений — работа добавляет
+**слой безопасности** поверх существующего приложения:
 
-| Сущность     | Содержит                                                       |
-|--------------|----------------------------------------------------------------|
-| **Контакт**  | ФИО, телефон, e-mail, должность и ссылку на группу               |
-| **Группа**   | Название отдела/группы, её описание и количество контактов в ней  |
+| Что было в ПР1 | Что добавлено в ПР3 |
+|----------------|---------------------|
+| Открытый доступ ко всем страницам | Анонимный доступ только к главной, входу и регистрации |
+| CRUD без ограничений | Права зависят от роли (просмотр / изменение / удаление) |
+| Нет понятия пользователя | Пользователи, роли и связи между ними в SQLite |
+| Нет аутентификации | Cookie-аутентификация ASP.NET Core Identity |
+| Все кнопки видны всем | Кнопки и разделы показываются по роли |
 
-Связь между сущностями — **«многие к одному»**: в одной группе может быть много
-контактов, при этом у каждого контакта не более одной группы.
+## Выполнение критериев оценивания
 
-## Стек технологий
+| Критерий | Баллы | Где реализовано |
+|----------|-------|-----------------|
+| Настроены сервисы аутентификации и авторизации | 3 | `Program.cs`: `AddIdentity<ApplicationUser, IdentityRole>()`, `.AddEntityFrameworkStores<AppIdentityDbContext>()`, `.AddDefaultTokenProviders()`, `ConfigureApplicationCookie(...)`, `UseAuthentication()` / `UseAuthorization()` |
+| Созданы страницы авторизации и регистрации, настроены серверные методы | 4 | `AccountController`: `Register` (GET/POST), `Login` (GET/POST), `Logout` (POST); представления `Views/Account/*`; серверная валидация и обработка ошибок Identity |
+| Представлены компоненты, демонстрирующие ограничение доступа для разных категорий | 3 | Атрибуты `[Authorize]` / `[Authorize(Roles = ...)]` на контроллерах и действиях, страница `AccessDenied`, скрытие кнопок по роли, раздел `/Users` только для Admin |
+| Хранение пользователей в СУБД | — | Таблицы Identity в SQLite (`AspNetUsers`, `AspNetRoles`, `AspNetUserRoles`, …) |
 
-| Компонент              | Версия / описание                                  |
-|------------------------|-----------------------------------------------------|
-| Framework              | .NET 10 (`net10.0`)                                 |
-| Шаблон                 | ASP.NET Core MVC (`Microsoft.NET.Sdk.Web`)          |
-| СУБД                   | **SQLite** (файл `MyFirstWebApp/App_Data/contacts.db`) |
-| Провайдер ADO.NET      | `Microsoft.Data.Sqlite 10.0.0`                      |
-| Микро-ORM              | `Dapper 2.1.66`                                     |
-| Нативный движок SQLite | `SQLitePCLRaw.bundle_e_sqlite3 3.0.5`               |
-| Frontend               | Bootstrap 5 (из шаблона Visual Studio), Razor       |
-
-## Структура проекта
+## Архитектура аутентификации
 
 ```
-MyFirstWebApp/
-├── Controllers/
-│   ├── HomeController.cs        перенаправление на список контактов
-│   ├── ContactsController.cs    ← CRUD контактов + фильтрация
-│   └── GroupsController.cs      ← CRUD групп
-├── Data/
-│   └── AppDatabase.cs           подключение к SQLite, создание схемы и начальных данных
-├── Models/
-│   ├── Contact.cs               модель контакта с атрибутами валидации
-│   ├── ContactGroup.cs          модель группы
-│   └── ErrorViewModel.cs
-├── Views/
-│   ├── Contacts/                Index, Create, Edit, Delete, Details
-│   ├── Groups/                  Index, Create, Edit, Delete, Details
-│   └── Shared/                  _Layout, _ValidationScriptsPartial, _SuccessMessage
-├── Program.cs                   регистрация зависимостей, инициализация БД
-└── appsettings.json             строка подключения к базе данных
+                 ┌──────────────────────────────┐
+   браузер ─────►│  ASP.NET Core Identity       │
+                 │  • UserManager / RoleManager │
+                 │  • SignInManager             │
+                 │  • cookie-аутентификация     │
+                 └──────────────┬───────────────┘
+                                │ EF Core
+                                ▼
+                 ┌──────────────────────────────┐
+                 │  SQLite  App_Data/contacts.db│
+                 │  ┌────────────────────────┐  │
+                 │  │ AspNetUsers            │  │
+                 │  │ AspNetRoles            │  │
+                 │  │ AspNetUserRoles        │  │
+                 │  │ …                      │  │
+                 │  │ Contacts / ContactGroups│ │
+                 │  └────────────────────────┘  │
+                 └──────────────────────────────┘
 ```
 
-## Схема базы данных
-
-```sql
-CREATE TABLE ContactGroups
-(
-    Id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    Name        TEXT NOT NULL UNIQUE,
-    Description TEXT NULL
-);
-
-CREATE TABLE Contacts
-(
-    Id       INTEGER PRIMARY KEY AUTOINCREMENT,
-    FullName TEXT    NOT NULL,
-    Phone    TEXT    NULL,
-    Email    TEXT    NULL,
-    Position TEXT    NULL,
-    GroupId  INTEGER NULL REFERENCES ContactGroups (Id) ON DELETE SET NULL
-);
-
-CREATE INDEX IX_Contacts_GroupId ON Contacts (GroupId);
-CREATE INDEX IX_Contacts_FullName ON Contacts (FullName);
-```
-
-Особенности схемы:
-
-- **Внешний ключ** `Contacts.GroupId` ссылается на `ContactGroups.Id`.
-- `ON DELETE SET NULL` — при удалении группы её контакты **не удаляются**, а остаются
-  в справочнике без группы (проверено в тестах).
-- Уникальное ограничение `ContactGroups.Name` защищает от создания двух групп
-  с одинаковым названием.
-- Индексы по `GroupId` и `FullName` ускоряют выборку с фильтром и сортировку.
-
-База данных и начальные данные (5 групп, 10 контактов) создаются автоматически
-при первом запуске приложения — в методе `AppDatabase.Initialize()`.
-
-## Реализованные CRUD-операции
-
-### Контакты — `Controllers/ContactsController.cs`
-
-| Операция | Действие контроллера | SQL-запрос |
-|----------|----------------------|------------|
-| **Read (все)**       | `Index`          | `SELECT ... FROM Contacts c LEFT JOIN ContactGroups g` |
-| **Read (по id)**     | `Details`        | `SELECT ... WHERE c.Id = @id` |
-| **Read (фильтр)**    | `Index(search, groupId)` | `SELECT ... WHERE ... AND ...` |
-| **Create**           | `Create` (GET/POST) | `INSERT INTO Contacts (FullName, Phone, Email, Position, GroupId) VALUES (@...)` |
-| **Update**           | `Edit` (GET/POST) | `UPDATE Contacts SET ... WHERE Id = @Id` |
-| **Delete**           | `Delete` / `DeleteConfirmed` (POST) | `DELETE FROM Contacts WHERE Id = @id` |
-
-### Группы — `Controllers/GroupsController.cs`
-
-Аналогичный набор операций. Дополнительно:
-
-- при выборке групп считается количество контактов в каждой группе
-  (подзапрос в `SELECT`);
-- перед добавлением и изменением выполняется проверка уникальности названия;
-- на странице группы выводится список всех её контактов.
-
-### Пример ключевых участков кода
-
-Чтение всех элементов и сбор связанных данных через `JOIN`
-(`MyFirstWebApp/Controllers/ContactsController.cs:23`):
+Ключевые элементы настройки (`Program.cs`):
 
 ```csharp
-private const string SelectContactsSql = """
-    SELECT  c.Id, c.FullName, c.Phone, c.Email, c.Position, c.GroupId,
-            g.Name AS GroupName
-    FROM    Contacts AS c
-    LEFT JOIN ContactGroups AS g ON g.Id = c.GroupId
-    """;
-```
+builder.Services
+    .AddIdentity<ApplicationUser, IdentityRole>(options =>
+    {
+        options.Password.RequiredLength = 6;
+        options.Password.RequireDigit = true;
+        options.Password.RequireLowercase = true;
+        options.Password.RequireUppercase = true;
+        options.Password.RequireNonAlphanumeric = false;
 
-Добавление элемента с параметрами (без конкатенации строк — используется
-параметризация через `DynamicParameters`, что защищает от SQL-инъекций):
+        options.User.RequireUniqueEmail = true;
+        options.SignIn.RequireConfirmedAccount = false;
+    })
+    .AddEntityFrameworkStores<AppIdentityDbContext>()
+    .AddDefaultTokenProviders();
 
-```csharp
-const string sql = """
-    INSERT INTO Contacts (FullName, Phone, Email, Position, GroupId)
-    VALUES (@FullName, @Phone, @Email, @Position, @GroupId);
-    """;
-
-using var connection = _database.CreateConnection();
-await connection.ExecuteAsync(sql, contact);
-```
-
-## Фильтрация (выборка по условию)
-
-Фильтрация реализована на странице списка контактов. Условия **комбинируются
-логическим И** и подставляются в `WHERE` динамически — лишние условия не добавляются,
-если фильтр не задан:
-
-```csharp
-var conditions = new List<string>();
-var parameters = new DynamicParameters();
-
-if (!string.IsNullOrWhiteSpace(search))
+builder.Services.ConfigureApplicationCookie(options =>
 {
-    conditions.Add("""
-        (c.FullName  LIKE @search
-         OR IFNULL(c.Phone, '')    LIKE @search
-         OR IFNULL(c.Email, '')    LIKE @search
-         OR IFNULL(c.Position, '') LIKE @search)
-        """);
-    parameters.Add("search", $"%{search.Trim()}%");
-}
+    options.LoginPath = "/Account/Login";
+    options.LogoutPath = "/Account/Logout";
+    options.AccessDeniedPath = "/Account/AccessDenied";
+    options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    options.SlidingExpiration = true;
+});
+```
 
-if (groupId is > 0)
+Порядок middleware принципиален:
+
+```csharp
+app.UseRouting();
+app.UseAuthentication();   // определяет, кто пользователь
+app.UseAuthorization();    // проверяет, что ему разрешено
+```
+
+Пароли не хранятся в открытом виде — Identity хэширует их (PBKDF2) и хранит только хэш
+в поле `PasswordHash`.
+
+## Роли и матрица доступа
+
+В системе три роли:
+
+| Роль | Назначение |
+|------|------------|
+| **Admin** | Полный доступ: удаление записей, управление пользователями и ролями |
+| **Manager** | Просмотр, добавление и редактирование записей (без удаления) |
+| **User** | Только просмотр справочника |
+
+| Действие | Аноним | User | Manager | Admin |
+|----------|:------:|:----:|:-------:|:-----:|
+| Главная страница | ✅ | ✅ | ✅ | ✅ |
+| Регистрация / вход | ✅ | — | — | — |
+| Просмотр контактов и групп | ❌ | ✅ | ✅ | ✅ |
+| Добавление и редактирование | ❌ | ❌ | ✅ | ✅ |
+| Удаление записей | ❌ | ❌ | ❌ | ✅ |
+| Управление пользователями (`/Users`) | ❌ | ❌ | ❌ | ✅ |
+
+Роли объявлены константами в `Data/IdentityInitializer.cs` и используются в атрибутах:
+
+```csharp
+[Authorize]                                                       // любой вошедший
+public class ContactsController : Controller
+
+[Authorize(Roles = IdentityInitializer.AdminRole
+                 + "," + IdentityInitializer.ManagerRole)]        // Manager или Admin
+public async Task<IActionResult> Create() { … }
+
+[Authorize(Roles = IdentityInitializer.AdminRole)]                // только Admin
+public async Task<IActionResult> DeleteConfirmed(int id) { … }
+```
+
+## Страницы и серверная логика
+
+### `AccountController` — аутентификация
+
+| Метод | Действие | Описание |
+|-------|----------|----------|
+| GET `/Account/Register` | `Register()` | Форма регистрации |
+| POST `/Account/Register` | `Register(model)` | Создаёт пользователя через `UserManager.CreateAsync`, назначает роль **User**, выполняет вход через `SignInManager` |
+| GET `/Account/Login` | `Login()` | Форма входа |
+| POST `/Account/Login` | `Login(model)` | `SignInManager.PasswordSignInAsync` — проверка пароля и выдача cookie |
+| POST `/Account/Logout` | `Logout()` | `SignInManager.SignOutAsync` |
+| GET `/Account/AccessDenied` | `AccessDenied()` | Страница «недостаточно прав» |
+
+Особенности реализации:
+
+- все POST-действия защищены `[ValidateAntiForgeryToken]`;
+- ошибки Identity (дубликат e-mail, слабый пароль) переводятся на русский язык и
+  показываются на форме;
+- после входа выполняется безопасный редирект (`Url.IsLocalUrl`) на исходную страницу;
+- новый пользователь **всегда** получает роль `User` — повысить роль может только
+  администратор.
+
+### `UsersController` — управление ролями (только Admin)
+
+`[Authorize(Roles = "Admin")]` на всём контроллере. Позволяет:
+
+- увидеть список пользователей и их роли;
+- изменить роль пользователя (`POST /Users/ChangeRole`);
+- защита от снятия роли с самого себя (чтобы администратор не потерял доступ).
+
+### Демонстрация ограничений в интерфейсе
+
+- В навигации раздел **«Пользователи»** виден только роли Admin.
+- В списках контактов и групп кнопки появляются по роли:
+  - «Просмотр» — всем авторизованным;
+  - «Изменить» — Manager и Admin;
+  - «Удалить» — только Admin.
+- В правом верхнем углу отображается имя пользователя и бейдж его роли.
+- Главная страница меняет текст в зависимости от того, вошёл ли пользователь и какая у него роль.
+
+## Модель данных
+
+Пользователи хранятся в той же базе SQLite (`App_Data/contacts.db`), что и данные
+справочника. Таблицы создаются EF Core один раз при первом запуске.
+
+**Таблицы Identity:**
+
+`AspNetUsers`, `AspNetRoles`, `AspNetUserRoles`, `AspNetUserClaims`,
+`AspNetRoleClaims`, `AspNetUserLogins`, `AspNetUserTokens`.
+
+Связь «многие-ко-многим» между пользователями и ролями реализована через
+`AspNetUserRoles`.
+
+**Таблицы приложения (из ПР1, не изменялись):**
+
+```
+ContactGroups (1) ──────────< Contacts (∞)
+    Id                          Id
+    Name (UNIQUE)               FullName, Phone, Email, Position
+    Description                 GroupId → ContactGroups(Id) ON DELETE SET NULL
+```
+
+**Расширение модели пользователя** (`Models/ApplicationUser.cs`):
+
+```csharp
+public class ApplicationUser : IdentityUser
 {
-    conditions.Add("c.GroupId = @groupId");
-    parameters.Add("groupId", groupId.Value);
+    [PersonalData]
+    [StringLength(100)]
+    [Display(Name = "Отображаемое имя")]
+    public string? DisplayName { get; set; }
 }
-
-var where = conditions.Count > 0 ? " WHERE " + string.Join(" AND ", conditions) : string.Empty;
 ```
 
-Доступные фильтры:
+## Тестовые учётные записи
 
-| Где              | Параметр   | Условие |
-|------------------|------------|---------|
-| Контакты         | `search`   | `LIKE '%значение%'` по ФИО, телефону, e-mail, должности |
-| Контакты         | `groupId`  | точное совпадение `GroupId` |
-| Контакты         | оба вместе | `search AND groupId` |
-| Группы           | `search`   | `LIKE '%значение%'` по названию и описанию |
+Создаются автоматически при первом запуске (`IdentityInitializer`):
 
-Примеры запросов:
+| Роль | E-mail | Пароль |
+|------|--------|--------|
+| Admin | `admin@example.com` | `Admin123!` |
+| Manager | `manager@example.com` | `Manager123!` |
+| User | `user@example.com` | `User123!` |
 
-```
-/Contacts                                  — все контакты
-/Contacts?search=Иванов                     — поиск по ФИО
-/Contacts?groupId=4                        — контакты группы «Разработка»
-/Contacts?search=Инженер&groupId=4         — комбинированный фильтр
-/Groups?search=отдел                       — группы по названию/описанию
-```
+Дополнительно можно зарегистрировать нового пользователя через форму регистрации —
+он получит роль `User`.
 
-## Запуск проекта
+## Запуск
 
 Требуется [.NET SDK 10.0](https://dotnet.microsoft.com/download).
 
 ```bash
 git clone https://github.com/d1m40fficial/WebServices_1sem.git
 cd WebServices_1sem
+git checkout ПР3
+
 dotnet restore
 dotnet run
 ```
 
-Приложение будет доступно по адресу **http://localhost:5015** (или по адресу,
-указанному в `Properties/launchSettings.json`).
+Приложение доступно по адресу **http://localhost:5015**.
 
-Отдельные команды:
-
-```bash
-dotnet build       # сборка проекта
-dotnet watch run   # запуск с автоматической перезагрузкой при изменениях
-```
-
-Установка дополнительных пакетов (уже выполнена в проекте):
-
-```bash
-dotnet add package Dapper
-dotnet add package Microsoft.Data.Sqlite
-```
-
-Файл базы данных `App_Data/contacts.db` создаётся автоматически при первом запуске
+Файл базы данных `MyFirstWebApp/App_Data/contacts.db` создаётся автоматически
 и не попадает в репозиторий (исключён в `.gitignore`). Чтобы начать с чистого
-состояния — достаточно удалить этот файл.
+состояния, достаточно удалить этот файл — при следующем запуске база, роли и
+тестовые пользователи создадутся заново.
 
 ## История коммитов
 
-Каждый этап работы выделен в отдельный commit:
+Каждый этап работы выделен в отдельный commit (ветка `ПР3`):
 
-```bash
-git log --oneline
-```
+| Commit | Сообщение | Содержание |
+|--------|-----------|------------|
+| `4b59d76` | `PR3: add ASP.NET Core Identity with EF Core over SQLite (user model, roles, schema, test accounts)` | Пакеты Identity, `ApplicationUser`, `AppIdentityDbContext`, схема и сидинг ролей/пользователей, настройка `Program.cs` |
+| `e0b8bf1` | `PR3: registration, login and logout pages with server-side validation` | `AccountController`, модели форм, страницы входа и регистрации |
+| `2680240` | `PR3: role-based authorization on contacts and groups controllers (view/edit/delete)` | `[Authorize]` и разграничение прав в контроллерах справочника |
+| `240add3` | `PR3: admin-only page for managing user roles` | `UsersController` и страница управления ролями |
+| `9aa724f` | `PR3: role-dependent UI (layout user block, role buttons, access denied page, home)` | Блок пользователя в layout, кнопки по роли, страница отказа, главная |
+| `…` | `PR3: add README report for practical work #3` | Настоящий отчёт |
 
-| Commit    | Сообщение | Содержание |
-|-----------|-----------|------------|
-| `2d373ac` | `Initial commit: ASP.NET MVC project template from Visual Studio` | Шаблон проекта из Visual Studio, `.gitignore` |
-| `66b8719` | `Add SQLite database setup: Dapper/Microsoft.Data.Sqlite packages, AppDatabase with schema creation and seed data` | Подключение SQLite и Dapper, класс `AppDatabase` со схемой и начальными данными, модели `Contact` и `ContactGroup` |
-| `9d81c69` | `Add ContactsController and GroupsController with full CRUD against SQLite` | Контроллеры со всеми CRUD-операциями и фильтрацией |
-| `20ff5e6` | `Add Razor views: contact/group lists, filters, CRUD forms and navigation` | Представления (списки, формы, подтверждение удаления), навигация |
-| `2be92ac` | `Add README with practical work report: task, DB schema, CRUD, filters, run instructions` | Отчёт по практической работе |
-| `f2d4f52` | `Fix repository URL in README clone instructions` | Ссылка на репозиторий |
-| `985764e` | `Update repository URL in README to WebServices_1sem` | Ссылка на репозиторий |
+## Результаты тестирования
 
-## Проверка работоспособности
+Приложение было запущено, работа сервисов аутентификации и авторизации проверена
+31 HTTP-сценарием.
 
-Приложение было запущено, и все операции проверены HTTP-запросами:
-
-| № | Проверка                                                  | Результат |
-|---|-----------------------------------------------------------|-----------|
-| 1 | Выборка всех контактов (10 записей)                      | ✅ |
-| 2 | Фильтр по поисковой строке «Иванов» (1 запись)           | ✅ |
-| 3 | Фильтр по группе (3 записи)                              | ✅ |
-| 4 | Комбинированный фильтр «Инженер» + группа (2 записи)     | ✅ |
-| 5 | Выборка всех групп (5 записей)                           | ✅ |
-| 6 | Фильтр групп по описанию                                 | ✅ |
-| 7 | Просмотр карточки контакта (`Contacts/Details/1`)        | ✅ |
-| 8 | Просмотр группы со списком её контактов                  | ✅ |
-| 9 | Обращение к несуществующему идентификатору → 404         | ✅ |
-| 10 | Фильтр, не давший результатов → информационное сообщение | ✅ |
-| 11 | Добавление контакта (POST)                               | ✅ |
-| 12 | Редактирование контакта (POST)                           | ✅ |
-| 13 | Серверная валидация модели (пустое ФИО, некорректный e-mail) | ✅ |
-| 14 | Защита от создания группы с дублирующимся названием      | ✅ |
-| 15 | Добавление группы (POST)                                 | ✅ |
-| 16 | Удаление группы (POST)                                   | ✅ |
-| 17 | Контакты удалённой группы остаются в справочнике без группы (`ON DELETE SET NULL`) | ✅ |
-| 18 | Удаление контакта (POST)                                 | ✅ |
+| № | Проверка | Результат |
+|---|----------|-----------|
+| 1 | Аноним: главная страница доступна (`200`) | ✅ |
+| 2 | Аноним: `/Contacts` → редирект на `/Account/Login` | ✅ |
+| 3 | Аноним: `/Users` → редирект на `/Account/Login` | ✅ |
+| 4 | Регистрация нового пользователя выполняется | ✅ |
+| 5 | После регистрации пользователь авторизован | ✅ |
+| 6 | Зарегистрированному пользователю назначена роль User | ✅ |
+| 7–8 | User: `Create` и `Delete` → редирект на `AccessDenied` | ✅ |
+| 9–12 | User: кнопок «Добавить/Изменить/Удалить» нет, «Просмотр» есть | ✅ |
+| 13 | Manager: вход и бейдж роли | ✅ |
+| 14 | Manager: `/Contacts/Create` доступен | ✅ |
+| 15–16 | Manager: `Delete` и `/Users` → `AccessDenied` | ✅ |
+| 17–19 | Manager: кнопки «Добавить»/«Изменить» есть, «Удалить» нет | ✅ |
+| 20 | Admin: вход и бейдж роли | ✅ |
+| 21 | Admin: `/Contacts/Delete` доступен | ✅ |
+| 22 | Admin: `/Users` доступен | ✅ |
+| 23 | Admin: на странице пользователей видны роли | ✅ |
+| 24–25 | Admin: смена роли другому пользователю выполняется | ✅ |
+| 26–27 | После смены роли пользователь получил права Manager | ✅ |
+| 28–29 | Выход из системы и повторный запрет доступа | ✅ |
+| 30 | Неверный пароль → сообщение об ошибке на форме | ✅ |
+| 31 | Страница `AccessDenied` открывается | ✅ |
 
 ## Выводы
 
 В ходе работы были получены следующие навыки:
 
-1. **Проектирование реляционной схемы** — создание таблиц, первичных и внешних
-   ключей, ограничений уникальности и индексов; выбор стратегии удаления
-   связанных записей (`ON DELETE SET NULL`).
-2. **Работа с СУБД из приложения** — создание файла SQLite, подключение через
-   `Microsoft.Data.Sqlite`, выполнение команд через микро-ORM Dapper.
-3. **Основы SQL** — `SELECT` с `LEFT JOIN`, `INSERT`, `UPDATE`, `DELETE`,
-   подзапросы, агрегирование, динамическая сборка условий `WHERE`.
-4. **Параметризация запросов** — все значения передаются как параметры
-   (`DynamicParameters`, анонимные объекты), что защищает приложение от
-   SQL-инъекций.
-5. **Организация веб-приложения на ASP.NET MVC** — контроллеры, маршрутизация,
-   Razor-представления, внедрение зависимостей через `IServiceCollection`,
-   `ViewData`/`TempData`, частичные представления и валидация моделей
-   (`DataAnnotations`, клиентская и серверная).
-6. **Контроль качества** — поэтапная фиксация изменений в системе контроля версий
-   Git, что позволяет отследить логику решения задачи по этапам.
+1. **Настройка встроенных сервисов безопасности** — подключение ASP.NET Core Identity,
+   конфигурация политики паролей, хранилища EF Core и cookie-аутентификации.
+2. **Хранение пользователей в СУБД** — автоматическое создание таблиц Identity в SQLite,
+   хранение пользователей, ролей и связей между ними; хэширование паролей.
+3. **Аутентификация** — регистрация, вход, выход, работа с `UserManager` и `SignInManager`,
+   обработка ошибок Identity и защита форм от CSRF.
+4. **Авторизация по ролям** — атрибуты `[Authorize]` и `[Authorize(Roles = …)]`,
+   разграничение прав на уровне контроллера и отдельного действия, страница отказа в доступе.
+5. **Динамический интерфейс** — отображение элементов управления и разделов в зависимости
+   от роли пользователя (`User.IsInRole`).
+6. **Расширение готового приложения** — аккуратное добавление слоя безопасности к
+   существующему проекту без переписывания предметной логики.
+7. **Тестирование и отладка** — проверка сценариев для всех ролей и анонимного
+   пользователя, поиск и устранение проблем (в том числе кодировки при проверке).
 
-Приложение можно использовать как основу для следующих практических работ:
-расширение справочника поиском с пагинацией, авторизацией, журналированием
-изменений и валидацией на уровне БД.
+Работа показывает, как встроенные средства ASP.NET Core позволяют добавить в
+веб-приложение полноценную систему аутентификации и ролевой авторизации,
+не затрагивая уже реализованную бизнес-логику.
