@@ -132,6 +132,7 @@ public class GameHub : Hub
 
         // Отправка состояния отправителю и группе партии.
         await Clients.Caller.SendAsync("GameJoined", await BuildStateAsync(gameId));
+        await Clients.Caller.SendAsync("ReceiveChatHistory", await GetChatHistoryAsync(gameId));
         await Clients.Group(GroupName(gameId)).SendAsync("GameUpdated", await BuildStateAsync(gameId));
         await Clients.All.SendAsync("ReceiveGames", await GetGameSummariesAsync());
     }
@@ -231,6 +232,49 @@ public class GameHub : Hub
         }
     }
 
+    /// <summary>Метод обработки сообщений №4: сообщение чата партии.</summary>
+    public async Task SendChatMessage(int gameId, string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            await SendErrorAsync("Сообщение не может быть пустым.");
+            return;
+        }
+
+        var game = await _db.Games.AsNoTracking().FirstOrDefaultAsync(g => g.Id == gameId);
+
+        if (game is null)
+        {
+            await SendErrorAsync($"Партия #{gameId} не найдена.");
+            return;
+        }
+
+        var symbol = _registry.SymbolOf(gameId, Context.ConnectionId);
+        var playerName = symbol switch
+        {
+            "X" => game.PlayerXName,
+            "O" => game.PlayerOName,
+            _ => "Наблюдатель"
+        };
+
+        // Полезная нагрузка сообщения сохраняется в базе данных.
+        var message = new ChatMessage
+        {
+            GameId = gameId,
+            PlayerName = playerName ?? "Игрок",
+            Text = text.Trim().Length > 500 ? text.Trim()[..500] : text.Trim(),
+            CreatedAt = DateTime.UtcNow
+        };
+
+        _db.ChatMessages.Add(message);
+        await _db.SaveChangesAsync();
+
+        var dto = new ChatMessageDto(message.Id, message.PlayerName, message.Text, message.CreatedAt);
+
+        // Отправка сообщения группе партии.
+        await Clients.Group(GroupName(gameId)).SendAsync("ReceiveChatMessage", dto);
+    }
+
     // ------------------------------------------------------------------
     // Вспомогательные методы
     // ------------------------------------------------------------------
@@ -258,8 +302,23 @@ public class GameHub : Hub
             .ToList();
     }
 
-    private async Task<GameStateDto> BuildStateAsync(int gameId)
+    private async Task<List<ChatMessageDto>> GetChatHistoryAsync(int gameId)
     {
+        var messages = await _db.ChatMessages
+            .AsNoTracking()
+            .Where(m => m.GameId == gameId)
+            .OrderByDescending(m => m.CreatedAt)
+            .Take(50)
+            .ToListAsync();
+
+        messages.Reverse();
+
+        return messages
+            .Select(m => new ChatMessageDto(m.Id, m.PlayerName, m.Text, m.CreatedAt))
+            .ToList();
+    }
+
+    private async Task<GameStateDto> BuildStateAsync(int gameId)    {
         var game = await _db.Games.AsNoTracking().FirstAsync(g => g.Id == gameId);
 
         return new GameStateDto(
