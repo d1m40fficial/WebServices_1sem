@@ -29,3 +29,72 @@ body {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
   text-align: start;
 }
+
+/* --- Игровое поле (крестики-нолики) --- */
+
+.board {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(var(--board-size, 3), 1fr);
+  max-width: 460px;
+}
+
+.board .cell {
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+  font-weight: 700;
+  border: 1px solid #ced4da;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+  padding: 0;
+}
+
+.board .cell:hover:not(:disabled) {
+  background: #e9f5ff;
+}
+
+.board .cell:disabled {
+  cursor: default;
+  color: #212529;
+}
+
+.board .cell.x {
+  color: #0d6efd;
+}
+
+.board .cell.o {
+  color: #dc3545;
+}
+
+.board .cell.winning {
+  background: #d1e7dd;
+  border-color: #198754;
+}
+
+/* --- Чат --- */
+
+.chat-messages {
+  height: 220px;
+  overflow-y: auto;
+  background: #f8f9fa;
+}
+
+.chat-message {
+  margin-bottom: 0.35rem;
+  font-size: 0.95rem;
+}
+
+.chat-message .author {
+  font-weight: 600;
+}
+
+.chat-message .time {
+  color: #6c757d;
+  font-size: 0.75rem;
+  margin-left: 0.35rem;
+}

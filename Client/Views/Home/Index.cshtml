@@ -1,10 +1,82 @@
+@inject IConfiguration Configuration
 @{
     ViewData["Title"] = "Крестики-нолики";
 }
 
 <h1>Крестики-нолики</h1>
-
-<p class="lead">
-    Веб-приложение реального времени на SignalR: партии с настраиваемым размером поля,
-    обмен ходами и чат внутри партии.
+<p class="text-muted">
+    Игра в реальном времени: ходы, список партий и чат передаются через SignalR.
 </p>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card mb-3">
+            <div class="card-header">Игрок</div>
+            <div class="card-body">
+                <label class="form-label" for="playerName">Ваше имя</label>
+                <input id="playerName" class="form-control mb-3" maxlength="50" placeholder="Введите имя" />
+                <span id="mySymbol" class="badge bg-dark mb-3 d-none"></span>
+
+                <label class="form-label" for="boardSize">Размер поля</label>
+                <select id="boardSize" class="form-select mb-3">
+                    @for (var size = 3; size <= 8; size++)
+                    {
+                        <option value="@size" selected="@(size == 3)">@size × @size</option>
+                    }
+                </select>
+
+                <button id="createGame" class="btn btn-success w-100" type="button">Создать партию</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Партии</span>
+                <span class="badge bg-secondary" id="gamesCount">0</span>
+            </div>
+            <ul class="list-group list-group-flush" id="gamesList">
+                <li class="list-group-item text-muted">Пока нет партий</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div id="messages"></div>
+
+        <div class="card mb-3 d-none" id="gamePanel">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Партия <span id="gameId"></span></span>
+                <span class="badge bg-info" id="gameStatus"></span>
+            </div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between mb-3">
+                    <div>Игрок X: <strong id="playerX">—</strong></div>
+                    <div>Игрок O: <strong id="playerO">—</strong></div>
+                </div>
+
+                <div class="alert alert-info py-2" id="turnInfo">Ожидание игроков…</div>
+
+                <div class="board" id="board"></div>
+            </div>
+        </div>
+
+        <div class="card d-none" id="chatPanel">
+            <div class="card-header">Чат партии</div>
+            <div class="card-body">
+                <div class="chat-messages border rounded p-2 mb-2" id="chatMessages"></div>
+                <form id="chatForm" class="d-flex gap-2">
+                    <input id="chatInput" class="form-control" maxlength="500" placeholder="Сообщение…" autocomplete="off" />
+                    <button class="btn btn-primary" type="submit">Отправить</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/signalr/signalr.min.js"></script>
+    <script>
+        window.APP_CONFIG = { hubUrl: "@Configuration["HubUrl"]" };
+    </script>
+    <script src="~/js/game.js" asp-append-version="true"></script>
+}
