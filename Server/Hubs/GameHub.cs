@@ -95,6 +95,7 @@ public class GameHub : Hub
         await Groups.AddToGroupAsync(Context.ConnectionId, GroupName(game.Id));
 
         // Отправка состояния отправителю и списка партий — всем клиентам.
+        await Clients.Caller.SendAsync("YouAre", "X");
         await Clients.Caller.SendAsync("GameJoined", await BuildStateAsync(game.Id));
         await Clients.All.SendAsync("ReceiveGames", await GetGameSummariesAsync());
     }
@@ -131,6 +132,7 @@ public class GameHub : Hub
         await Groups.AddToGroupAsync(Context.ConnectionId, GroupName(gameId));
 
         // Отправка состояния отправителю и группе партии.
+        await Clients.Caller.SendAsync("YouAre", _registry.SymbolOf(gameId, Context.ConnectionId));
         await Clients.Caller.SendAsync("GameJoined", await BuildStateAsync(gameId));
         await Clients.Caller.SendAsync("ReceiveChatHistory", await GetChatHistoryAsync(gameId));
         await Clients.Group(GroupName(gameId)).SendAsync("GameUpdated", await BuildStateAsync(gameId));
