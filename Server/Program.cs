@@ -1,10 +1,18 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Server.Data;
+using Server.Hubs;
+using Server.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
+
+// SignalR — механизм двустороннего обмена между клиентом и сервером.
+builder.Services.AddSignalR();
+
+// Сведения о занятых местах игроков (в памяти).
+builder.Services.AddSingleton<GameRegistry>();
 
 // Регистрируем контекст EF Core поверх SQLite.
 var connectionString = ResolveSqliteConnectionString(
@@ -12,6 +20,15 @@ var connectionString = ResolveSqliteConnectionString(
     builder.Environment.ContentRootPath);
 
 builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlite(connectionString));
+
+// Клиентское приложение работает на другом порту, поэтому разрешаем CORS.
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("client", policy => policy
+        .WithOrigins("http://localhost:5211")
+        .AllowAnyHeader()
+        .AllowAnyMethod());
+});
 
 var app = builder.Build();
 
@@ -22,7 +39,10 @@ using (var scope = app.Services.CreateScope())
     db.Database.EnsureCreated();
 }
 
+app.UseCors("client");
+
 app.MapControllers();
+app.MapHub<GameHub>("/hubs/game");
 
 app.Run();
 
