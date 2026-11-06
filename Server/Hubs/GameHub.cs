@@ -136,10 +136,104 @@ public class GameHub : Hub
         await Clients.All.SendAsync("ReceiveGames", await GetGameSummariesAsync());
     }
 
+    /// <summary>Метод обработки сообщений №3: ход в партии.</summary>
+    public async Task MakeMove(int gameId, int row, int column)
+    {
+        // Изменения одной партии обрабатываются последовательно.
+        var gate = _registry.LockFor(gameId);
+        await gate.WaitAsync();
+
+        try
+        {
+            var game = await _db.Games.FirstOrDefaultAsync(g => g.Id == gameId);
+
+            if (game is null)
+            {
+                await SendErrorAsync($"Партия #{gameId} не найдена.");
+                return;
+            }
+
+            if (game.Status != GameStatus.InProgress)
+            {
+                await SendErrorAsync("Партия ещё не началась или уже завершена.");
+                return;
+            }
+
+            var symbol = _registry.SymbolOf(gameId, Context.ConnectionId);
+
+            if (symbol is null)
+            {
+                await SendErrorAsync("Вы наблюдатель и не можете делать ходы.");
+                return;
+            }
+
+            if (symbol != game.CurrentTurn)
+            {
+                await SendErrorAsync("Сейчас не ваш ход.");
+                return;
+            }
+
+            if (!GameRules.IsCellFree(game.Board, game.BoardSize, row, column))
+            {
+                await SendErrorAsync("Клетка занята или находится вне поля.");
+                return;
+            }
+
+            // Применяем ход к полю.
+            var cells = game.Board.ToCharArray();
+            cells[row * game.BoardSize + column] = symbol[0];
+            game.Board = new string(cells);
+
+            var playerName = symbol == "X" ? game.PlayerXName : game.PlayerOName;
+
+            // Полезная нагрузка хода сохраняется в базе данных.
+            _db.Moves.Add(new GameMove
+            {
+                GameId = game.Id,
+                Symbol = symbol,
+                Row = row,
+                Column = column,
+                PlayerName = playerName ?? "Игрок",
+                CreatedAt = DateTime.UtcNow
+            });
+
+            if (GameRules.CheckWin(game.Board, game.BoardSize, row, column, symbol, Game.WinLength))
+            {
+                game.Status = GameStatus.Finished;
+                game.Winner = symbol;
+                game.FinishedAt = DateTime.UtcNow;
+            }
+            else if (GameRules.IsBoardFull(game.Board))
+            {
+                game.Status = GameStatus.Finished;
+                game.Winner = "Draw";
+                game.FinishedAt = DateTime.UtcNow;
+            }
+            else
+            {
+                game.CurrentTurn = game.NextTurn;
+            }
+
+            await _db.SaveChangesAsync();
+
+            // Отправка нового состояния поля группе партии.
+            await Clients.Group(GroupName(gameId))
+                         .SendAsync("GameUpdated", await BuildStateAsync(gameId));
+
+            if (game.Status == GameStatus.Finished)
+            {
+                await Clients.All.SendAsync("ReceiveGames", await GetGameSummariesAsync());
+            }
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
     // ------------------------------------------------------------------
     // Вспомогательные методы
     // ------------------------------------------------------------------
-
     private Task SendErrorAsync(string message) =>
         Clients.Caller.SendAsync("ReceiveError", message);
 

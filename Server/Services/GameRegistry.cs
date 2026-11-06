@@ -9,6 +9,7 @@ public class GameRegistry
 {
     private readonly object _sync = new();
     private readonly Dictionary<int, Seats> _seats = new();
+    private readonly Dictionary<int, SemaphoreSlim> _locks = new();
 
     /// <summary>Занять место игрока X в новой партии.</summary>
     public void SeatX(int gameId, string connectionId)
@@ -85,6 +86,24 @@ public class GameRegistry
             }
 
             return affected;
+        }
+    }
+
+    /// <summary>
+    /// Семафор для последовательной обработки изменений конкретной партии,
+    /// чтобы два одновременных хода не привели к противоречивому состоянию.
+    /// </summary>
+    public SemaphoreSlim LockFor(int gameId)
+    {
+        lock (_sync)
+        {
+            if (!_locks.TryGetValue(gameId, out var gate))
+            {
+                gate = new SemaphoreSlim(1, 1);
+                _locks[gameId] = gate;
+            }
+
+            return gate;
         }
     }
 
