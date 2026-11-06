@@ -22,12 +22,14 @@ var connectionString = ResolveSqliteConnectionString(
 builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlite(connectionString));
 
 // Клиентское приложение работает на другом порту, поэтому разрешаем CORS.
+// AllowCredentials обязателен: клиент SignalR по умолчанию отправляет запросы с учётными данными.
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("client", policy => policy
         .WithOrigins("http://localhost:5211")
         .AllowAnyHeader()
-        .AllowAnyMethod());
+        .AllowAnyMethod()
+        .AllowCredentials());
 });
 
 var app = builder.Build();
