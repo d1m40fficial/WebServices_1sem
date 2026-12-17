@@ -71,12 +71,12 @@
 
 | Компонент | Версия / описание |
 |-----------|-------------------|
-| Framework | .NET 10 (`net10.0`) |
+| Framework | .NET 9 (`net9.0`) |
 | Сервер | ASP.NET Core Web API (`[ApiController]`, REST) |
 | Клиент | ASP.NET Core MVC (`HttpClient`) |
-| ORM | Entity Framework Core 10 (`Microsoft.EntityFrameworkCore.Sqlite`) |
+| ORM | Entity Framework Core 9 (`Microsoft.EntityFrameworkCore.Sqlite`) |
 | СУБД | SQLite (файл `Server/App_Data/contacts.db`) |
-| Документация | Swashbuckle.AspNetCore 10 (Swagger UI + OpenAPI) |
+| Документация | Swashbuckle.AspNetCore 9 (Swagger UI + OpenAPI) |
 | Сериализация | System.Text.Json |
 | Frontend | Bootstrap 5, Razor |
 
@@ -238,7 +238,7 @@ if (!result.Success)
 
 ## Запуск
 
-Требуется [.NET SDK 10.0](https://dotnet.microsoft.com/download).
+Требуется [.NET SDK 9.0](https://dotnet.microsoft.com/download).
 
 ```bash
 git clone https://github.com/d1m40fficial/WebServices_1sem.git
