@@ -23,7 +23,7 @@
 
 ## Основа работы
 
-За основу взято приложение из **ПР1** (ветка `main`): ASP.NET Core MVC (.NET 10),
+За основу взято приложение из **ПР1** (ветка `main`): ASP.NET Core MVC (.NET 9),
 справочник контактов и групп на SQLite (Dapper + сырой SQL), CRUD-контроллеры
 `ContactsController` и `GroupsController`, представления на Bootstrap.
 
@@ -231,7 +231,7 @@ public class ApplicationUser : IdentityUser
 
 ## Запуск
 
-Требуется [.NET SDK 10.0](https://dotnet.microsoft.com/download).
+Требуется [.NET SDK 9.0](https://dotnet.microsoft.com/download).
 
 ```bash
 git clone https://github.com/d1m40fficial/WebServices_1sem.git
