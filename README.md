@@ -248,7 +248,7 @@ await connection.start();
 
 ## Запуск
 
-Требуется [.NET SDK 10.0](https://dotnet.microsoft.com/download).
+Требуется [.NET SDK 9.0](https://dotnet.microsoft.com/download).
 
 ```bash
 git clone https://github.com/d1m40fficial/WebServices_1sem.git
