@@ -34,12 +34,12 @@ CRUD-операций (Create, Read, Update, Delete) над реляционно
 
 | Компонент              | Версия / описание                                  |
 |------------------------|-----------------------------------------------------|
-| Framework              | .NET 10 (`net10.0`)                                 |
+| Framework              | .NET 9 (`net9.0`)                                   |
 | Шаблон                 | ASP.NET Core MVC (`Microsoft.NET.Sdk.Web`)          |
 | СУБД                   | **SQLite** (файл `MyFirstWebApp/App_Data/contacts.db`) |
-| Провайдер ADO.NET      | `Microsoft.Data.Sqlite 10.0.0`                      |
+| Провайдер ADO.NET      | `Microsoft.Data.Sqlite 9.0.23`                      |
 | Микро-ORM              | `Dapper 2.1.66`                                     |
-| Нативный движок SQLite | `SQLitePCLRaw.bundle_e_sqlite3 3.0.5`               |
+| Нативный движок SQLite | `SQLitePCLRaw.bundle_e_sqlite3 2.1.13` (транзитивно) |
 | Frontend               | Bootstrap 5 (из шаблона Visual Studio), Razor       |
 
 ## Структура проекта
@@ -200,7 +200,7 @@ var where = conditions.Count > 0 ? " WHERE " + string.Join(" AND ", conditions) 
 
 ## Запуск проекта
 
-Требуется [.NET SDK 10.0](https://dotnet.microsoft.com/download).
+Требуется [.NET SDK 9.0](https://dotnet.microsoft.com/download).
 
 ```bash
 git clone https://github.com/d1m40fficial/WebServices_1sem.git
